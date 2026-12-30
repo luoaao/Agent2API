@@ -57,3 +57,42 @@ jobs:
           name: windows-server-arm64
           path: dist/*
           if-no-files-found: error
+
+  windows-desktop-arm64:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Rust with aarch64-pc-windows-msvc target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+
+      - name: Cache Rust deps
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-tauri/src-tauri -> ../../target
+
+      - name: Install desktop deps
+        run: npm --prefix desktop-tauri ci
+
+      - name: Build Windows ARM64 NSIS installer
+        run: npm --prefix desktop-tauri run build -- --target aarch64-pc-windows-msvc
+
+      - name: List bundle outputs
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse target/aarch64-pc-windows-msvc/release/bundle | Select-Object FullName, Length
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-nsis-arm64
+          path: target/aarch64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
